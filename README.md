@@ -20,13 +20,13 @@ Serve **[Inkling 2 Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini)
 
 Not measured on an RTX 5090 yet. Until then, the single-stream reference from the [RTX PRO 6000 recipe](https://github.com/MiaAI-Lab/Inkling-2-Mini-RTX-PRO-6000-TensorFold#performance): same engine and patches, `sm_120`, the same 1,792 GB/s memory bandwidth, and 188 SMs to the 5090's 170, so the 5090 should land close.
 
-### v3.5 vs `0001`–`0028` on a 32 GiB budget: same-day A/B
+### v3.5 vs v1 on a 32 GiB budget: same-day A/B
 
 No RTX 5090 was at hand, so this was run on an RTX PRO 6000 (GPU 1, 300 W, same `sm_120` build) with this repository's own scripts and defaults
 (`CONTEXT=262144`, `PARALLEL=1`, fp8 KV, DFlash2, `VISION=1`), and `TENSORFOLD_MEMORY_RESERVE_GIB=60` so the engine had ~31 GiB, as on a headless
 5090. Only the `tensorfold-native` binary differs between the arms. Decode is the server's own rate, median of 3; prefill is fresh prose.
 
-| Workload | `0001`–`0028` | **v3.5** | gain |
+| Workload | v1 | **v3.5** | gain |
 | --- | ---: | ---: | ---: |
 | Prefill 4k / 16k | 12,045 / 12,675 tok/s | **17,044 / 17,175 tok/s** | +42% / +36% |
 | Prefill 63k / 126k | 10,791 / 9,001 tok/s | **14,289 / 11,351 tok/s** | +32% / +26% |
@@ -39,8 +39,8 @@ The SM count (188 vs 170) and the cap by reserve rather than by a smaller card m
 
 ### Prefill — RTX PRO 6000 reference (v3.5, 300 W vs 600 W)
 
-[sparkDash](https://github.com/MiaAI-Lab/sparkDash/) on the RTX PRO 6000 recipe's v3.5 (patches `0001`–`0050`, `TF_INKLING2_ATTN_FP8_TC=1`). That
-recipe also has its `0029` (8,192-row prompt chunks), which this one leaves out (4,096-row chunks), so prefill here may come in a little lower.
+The RTX PRO 6000 recipe's v3.5 (`TF_INKLING2_ATTN_FP8_TC=1`). That recipe also has 8,192-row prompt chunks, which this one leaves out
+(4,096-row chunks), so prefill here may come in a little lower.
 
 | Context | 300 W tok/s | 300 W TTFT | 600 W tok/s | 600 W TTFT |
 | --- | ---: | ---: | ---: | ---: |
@@ -58,7 +58,7 @@ recipe also has its `0029` (8,192-row prompt chunks), which this one leaves out 
 | --- | ---: | ---: |
 | ×1 | **226.7 tok/s** | 35 ms |
 
-*(Earlier on RTX PRO 6000: DFlash2 with patches `0001`–`0029` **230.1 tok/s** · 22 ms TTFT; the 300 W DSpark baseline Prose **150.7 tok/s** · 23 ms TTFT,
+*(Earlier on RTX PRO 6000: DFlash2 with v1 **230.1 tok/s** · 22 ms TTFT; the 300 W DSpark baseline Prose **150.7 tok/s** · 23 ms TTFT,
 Code **231.1 tok/s** · 53 ms TTFT.)*
 
 ## Checks
@@ -161,7 +161,8 @@ All defaults live in [`scripts/config.sh`](scripts/config.sh). Override via envi
 
 ## Patches (`patches/0001`–`0028`, `0030`–`0050`)
 
-Applied in order onto TensorFold `dc2ca8a1` (`PR #4441`) by `scripts/prepare.sh`:
+Applied in order onto TensorFold `dc2ca8a1` (`PR #4441`) by `scripts/prepare.sh`. Recipe versions: **v1** is `0001`–`0028`, **v3.5** adds
+`0030`–`0050`.
 
 | Patches | Summary |
 | --- | --- |
@@ -218,7 +219,7 @@ Apache-2.0, see [`LICENSE`](LICENSE). Model weights are not part of this reposit
 
 ## Credits
 
-- **Recipe & patches (`0001`–`0003`, `0005`–`0027`):** Created and built by **[MiaAI-Lab](https://github.com/MiaAI-Lab)** (Mia's AI Lab), including CUDA DSpark and DFlash2 drafting, `--kv-cache fp8`, decode/prefill kernel optimizations, 4,096-row chunks, wide verify CUDA graphs, Blackwell native FP4/MXFP8 prefill tensor cores, structured output / `tool_choice`, native CUDA `inkling2_vision` multimodal image support, and full TensorFold serving support for `Inkling-2-Mini-Derisked` (whose upstream [deployment kit](https://huggingface.co/Blackfrost-AI/Inkling-2-Mini-Derisked/blob/main/deployment-kit/AGENT_INSTRUCTIONS.md) only targets vLLM); benchmarked with [sparkDash](https://github.com/MiaAI-Lab/sparkDash/).
+- **Recipe & patches (`0001`–`0003`, `0005`–`0027`):** Created and built by **[MiaAI-Lab](https://github.com/MiaAI-Lab)** (Mia's AI Lab), including CUDA DSpark and DFlash2 drafting, `--kv-cache fp8`, decode/prefill kernel optimizations, 4,096-row chunks, wide verify CUDA graphs, Blackwell native FP4/MXFP8 prefill tensor cores, structured output / `tool_choice`, native CUDA `inkling2_vision` multimodal image support, and full TensorFold serving support for `Inkling-2-Mini-Derisked` (whose upstream [deployment kit](https://huggingface.co/Blackfrost-AI/Inkling-2-Mini-Derisked/blob/main/deployment-kit/AGENT_INSTRUCTIONS.md) only targets vLLM).
 - **Engine:** [TensorFold](https://github.com/ashhart/TensorFold) and `tensorfold-native` by Ash Hart ([ashhart](https://github.com/ashhart)) and contributors.
 - **Inkling 2 Mini on CUDA:** Jürgen Schmied ([jschmied](https://github.com/jschmied), [PR #4441](https://github.com/ashhart/TensorFold/pull/4441), [#4640](https://github.com/ashhart/TensorFold/pull/4640)), [ajensenwaud](https://github.com/ajensenwaud) (Inkling 2 kernels & reply parser patch `0004`, #4124–#4128), [BlivionIaG](https://github.com/BlivionIaG), [sethforprivacy](https://github.com/sethforprivacy), [gilby](https://github.com/gilby), and [akol1](https://github.com/akol1).
 - **DFlash2 drafter (`0018`):** [tonyd2wild](https://github.com/tonyd2wild)'s independent Inkling 2 Mini DFlash2 patch ([Inkling-2-Mini-NVFP4-DGX-Spark](https://github.com/tonyd2wild/Inkling-2-Mini-NVFP4-DGX-Spark), Apache-2.0): the NVFP4 draft-head copy and the lone-stream draft chances calibrated by what landed. The draft model is [incoai/Inkling-2-Mini-DFlash2](https://huggingface.co/incoai/Inkling-2-Mini-DFlash2) by Inco AI, after [DFlash](https://github.com/z-lab/dflash) (z-lab, MIT).
